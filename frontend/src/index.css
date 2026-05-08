@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  
+  /* Premium Palette */
+  --color-primary-indigo: #4f46e5;
+  --color-primary-dark: #3730a3;
+  --color-accent-mint: #10b981;
+  --color-slate-dark: #1e293b;
+}
+
+body {
+  @apply font-sans bg-slate-50 text-slate-900 antialiased;
+}
+
+/* Glassmorphism utility */
+.glass {
+  @apply bg-white/70 backdrop-blur-md border border-white/20;
+}
+
+.glass-dark {
+  @apply bg-slate-900/70 backdrop-blur-md border border-white/10;
+}
+
+/* Custom transitions */
+.transition-premium {
+  @apply transition-all duration-300 ease-out;
+}
