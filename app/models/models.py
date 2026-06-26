@@ -13,9 +13,9 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, index=True)
-    email = Column(String, unique=True, index=True)
-    hashed_password = Column(String)
+    name = Column(String(255), index=True)
+    email = Column(String(255), unique=True, index=True)
+    hashed_password = Column(String(255))
     role = Column(Enum(UserRole), default=UserRole.STUDENT)
     is_active = Column(Boolean, default=True)
 
@@ -26,7 +26,7 @@ class Course(Base):
     __tablename__ = "courses"
 
     id = Column(Integer, primary_key=True, index=True)
-    title = Column(String, index=True)
+    title = Column(String(255), index=True)
     description = Column(Text)
     instructor_id = Column(Integer, ForeignKey("users.id"))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -40,7 +40,7 @@ class Module(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     course_id = Column(Integer, ForeignKey("courses.id"))
-    title = Column(String, index=True)
+    title = Column(String(255), index=True)
     order_index = Column(Integer)
 
     course = relationship("Course", back_populates="modules")
@@ -55,7 +55,7 @@ class Lesson(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     module_id = Column(Integer, ForeignKey("modules.id"))
-    title = Column(String, index=True)
+    title = Column(String(255), index=True)
     content_type = Column(Enum(ContentType), default=ContentType.TEXT)
     body = Column(Text)
     order_index = Column(Integer)
