@@ -1,0 +1,12 @@
+FROM ollama/ollama:latest
+
+# Ensure curl is installed to check readiness
+RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
+
+# Start Ollama server in background, wait for port 11434 to open, pull the qwen:4b model, then clean up
+RUN nohup bash -c "ollama serve &" && \
+    echo "Waiting for Ollama to start..." && \
+    until curl -s http://localhost:11434/api/tags > /dev/null; do sleep 2; done && \
+    echo "Ollama active. Pre-downloading qwen:4b model..." && \
+    ollama pull qwen:4b && \
+    echo "Model baked in successfully!"

@@ -5,7 +5,7 @@ from app.models import models
 from app.api import deps
 from app.models.models import User
 from app.schemas.user import User as UserSchema
-from app.api.endpoints import auth, courses, content, admin, teacher
+from app.api.endpoints import auth, courses, content, admin, teacher, ai
 from app.core import security
 from app.db.database import SessionLocal
 
@@ -55,6 +55,8 @@ app.include_router(courses.router, prefix="/courses", tags=["courses"])
 app.include_router(content.router, prefix="/content", tags=["content"])
 app.include_router(admin.router, prefix="/admin", tags=["admin"])
 app.include_router(teacher.router, prefix="/teacher", tags=["teacher"])
+app.include_router(ai.router, prefix="/ai", tags=["ai"])
+app.include_router(ai.router, prefix="/api/ai", tags=["ai"])
 
 @app.get("/")
 def read_root():

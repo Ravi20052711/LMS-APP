@@ -8,7 +8,9 @@ import {
   GraduationCap, 
   ShieldCheck, 
   LogOut, 
-  LogIn
+  LogIn,
+  Compass,
+  Sparkles
 } from 'lucide-react';
 import './App.css';
 
@@ -21,6 +23,8 @@ const CourseCatalog = lazy(() => import('./pages/CourseCatalog'));
 const CourseDetail = lazy(() => import('./pages/CourseDetail'));
 const Classroom = lazy(() => import('./pages/Classroom'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const StudentDashboard = lazy(() => import('./pages/StudentDashboard'));
+const AIAssistant = lazy(() => import('./pages/AIAssistant'));
 
 const Loader = () => (
   <div className="flex items-center justify-center h-screen bg-slate-50">
@@ -70,9 +74,26 @@ const Navbar = () => {
           </Link>
           
           <div className="hidden md:flex items-center space-x-1">
-            <Link to="/" className={`${navItemClass} ${inactiveClass}`}>
-              <BookOpen className="w-4 h-4 mr-2" />
-              Catalog
+            {user.role === 'student' ? (
+              <>
+                <Link to="/" className={`${navItemClass} ${inactiveClass}`}>
+                  <BookOpen className="w-4 h-4 mr-2" />
+                  Dashboard
+                </Link>
+                <Link to="/catalog" className={`${navItemClass} ${inactiveClass}`}>
+                  <Compass className="w-4 h-4 mr-2" />
+                  Catalog
+                </Link>
+              </>
+            ) : (
+              <Link to="/" className={`${navItemClass} ${inactiveClass}`}>
+                <BookOpen className="w-4 h-4 mr-2" />
+                Catalog
+              </Link>
+            )}
+            <Link to="/ai-assistant" className={`${navItemClass} ${inactiveClass}`}>
+              <Sparkles className="w-4 h-4 mr-2" />
+              Chat with AI
             </Link>
             {(user.role === 'teacher' || user.role === 'admin') && (
               <Link to="/teacher" className={`${navItemClass} ${inactiveClass}`}>
@@ -158,6 +179,14 @@ const AdminRoute = ({ children }) => {
   );
 };
 
+const Home = () => {
+  const { user } = useAuth();
+  if (user && user.role === 'student') {
+    return <StudentDashboard />;
+  }
+  return <CourseCatalog />;
+};
+
 function App() {
   return (
     <Router>
@@ -185,7 +214,8 @@ function App() {
                 <Route path="/login" element={<Login />} />
                 <Route path="/signup" element={<Signup />} />
                 
-                <Route path="/" element={<CourseCatalog />} />
+                <Route path="/" element={<Home />} />
+                <Route path="/catalog" element={<CourseCatalog />} />
                 <Route path="/course/:id" element={<CourseDetail />} />
 
                 <Route path="/teacher" element={
@@ -209,6 +239,12 @@ function App() {
                 <Route path="/learn/:id" element={
                   <ProtectedRoute>
                     <Classroom />
+                  </ProtectedRoute>
+                } />
+
+                <Route path="/ai-assistant" element={
+                  <ProtectedRoute>
+                    <AIAssistant />
                   </ProtectedRoute>
                 } />
               </Routes>

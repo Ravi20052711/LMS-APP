@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # Preloaded Ollama AI Engine (model weights baked in)
+  ollama:
+    image: 2300030288/lms-ollama:latest
+    container_name: lms-ollama
+    ports:
+      - "11434:11434"
+    restart: always
+
+  # Python FastAPI Backend
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # Namespace defaults to user ID (Change to your exact Docker Hub username if different)
+    image: 2300030288/lms-backend:latest
+    container_name: lms-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - SECRET_KEY=RaviSecretKey2026AdvancedAI
+      - ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=60
+      - OLLAMA_API_BASE=http://ollama:11434
+      - OLLAMA_MODEL=qwen:4b
+      - DATABASE_URL=mysql+pymysql://lms_user:lms_password@db:3306/lms_db
+    depends_on:
+      - db
+      - ollama
+    restart: always
+
+  # React (Vite) Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    # Namespace defaults to user ID (Change to your exact Docker Hub username if different)
+    image: 2300030288/lms-frontend:latest
+    container_name: lms-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    restart: always
+
+  # MySQL Database Instance
+  db:
+    image: mysql:8.0
+    container_name: lms-mysql
+    restart: always
+    environment:
+      MYSQL_DATABASE: lms_db
+      MYSQL_USER: lms_user
+      MYSQL_PASSWORD: lms_password
+      MYSQL_ROOT_PASSWORD: lms_root_password
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:

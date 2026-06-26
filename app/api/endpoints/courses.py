@@ -60,6 +60,23 @@ def create_course(
     db.refresh(course)
     return course
 
+@router.get("/enrolled", response_model=List[course_schemas.Course])
+def read_enrolled_courses(
+    db: Session = Depends(deps.get_db),
+    current_user: models.User = Depends(deps.get_current_user),
+) -> Any:
+    """
+    Retrieve courses the current user is enrolled in.
+    """
+    enrollments = db.query(models.Enrollment).filter(models.Enrollment.user_id == current_user.id).all()
+    course_ids = [e.course_id for e in enrollments]
+    if not course_ids:
+        return []
+    courses = db.query(models.Course)\
+        .options(joinedload(models.Course.instructor))\
+        .filter(models.Course.id.in_(course_ids)).all()
+    return courses
+
 @router.get("/{id}", response_model=course_schemas.Course)
 def read_course(
     *,

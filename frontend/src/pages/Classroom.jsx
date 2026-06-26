@@ -13,20 +13,35 @@ import {
   FileText, 
   BarChart3,
   Award,
-  Video
+  Video,
+  Sparkles,
+  Send,
+  RefreshCw,
+  Bot,
+  User,
+  Trash2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { useAuth } from '../context/AuthContext';
 
 const Classroom = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [course, setCourse] = useState(null);
   const [activeLesson, setActiveLesson] = useState(null);
   const [completedIds, setCompletedIds] = useState([]);
   const [totalLessons, setTotalLessons] = useState(0);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  
+  // AI Study Buddy States
+  const [aiOpen, setAiOpen] = useState(false);
+  const [chatHistory, setChatHistory] = useState([]);
+  const [aiQuery, setAiQuery] = useState('');
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiError, setAiError] = useState(null);
 
   useEffect(() => {
     fetchCourseData();
@@ -85,6 +100,75 @@ const Classroom = () => {
   };
 
   const progressPercentage = totalLessons > 0 ? Math.round((completedIds.length / totalLessons) * 100) : 0;
+
+  useEffect(() => {
+    if (activeLesson) {
+      try {
+        const savedHistory = localStorage.getItem(`chat_history_${activeLesson.id}`);
+        if (savedHistory) {
+          setChatHistory(JSON.parse(savedHistory));
+        } else {
+          setChatHistory([]);
+        }
+      } catch (err) {
+        console.error("Failed to parse classroom chat history", err);
+        localStorage.removeItem(`chat_history_${activeLesson.id}`);
+        setChatHistory([]);
+      }
+      setAiError(null);
+    }
+  }, [activeLesson]);
+
+  const saveChatHistory = (history) => {
+    setChatHistory(history);
+    if (activeLesson) {
+      localStorage.setItem(`chat_history_${activeLesson.id}`, JSON.stringify(history));
+    }
+  };
+
+  const handleSendQuery = async (e) => {
+    if (e) e.preventDefault();
+    if (!aiQuery.trim() || aiGenerating) return;
+
+    const userMessage = { role: 'user', content: aiQuery.trim() };
+    const newHistory = [...chatHistory, userMessage];
+    saveChatHistory(newHistory);
+    setAiQuery('');
+    setAiGenerating(true);
+    setAiError(null);
+
+    try {
+      const response = await api.post('/ai/chat', {
+        message: userMessage.content,
+        history: chatHistory,
+        lesson_id: activeLesson.id
+      });
+
+      const assistantMessage = { role: 'assistant', content: response.data.response };
+      saveChatHistory([...newHistory, assistantMessage]);
+    } catch (err) {
+      console.error("AI tutor query failed", err);
+      const detail = err.response?.data?.detail || "Could not connect to the local AI assistant server.";
+      setAiError(detail);
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
+  const retryLastQuery = () => {
+    const lastUserMsg = [...chatHistory].reverse().find(m => m.role === 'user');
+    if (lastUserMsg) {
+      setAiQuery(lastUserMsg.content);
+      const cleanedHistory = chatHistory.filter((m, i) => i < chatHistory.indexOf(lastUserMsg));
+      saveChatHistory(cleanedHistory);
+      setAiError(null);
+    }
+  };
+
+  const clearChat = () => {
+    saveChatHistory([]);
+    setAiError(null);
+  };
 
   if (loading) return (
     <div className="h-screen flex flex-col items-center justify-center bg-slate-900 text-white">
@@ -206,20 +290,34 @@ const Classroom = () => {
                 <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight leading-tight">{activeLesson.title}</h1>
               </div>
               
-              <button
-                onClick={() => toggleCompletion(activeLesson.id)}
-                className={`flex items-center justify-center px-6 py-3.5 rounded-2xl font-black uppercase tracking-widest text-[10px] transition-premium shadow-xl active:scale-95 whitespace-nowrap ${
-                  completedIds.includes(activeLesson.id)
-                    ? 'bg-emerald-500 text-white shadow-emerald-100'
-                    : 'bg-slate-900 text-white shadow-slate-200 hover:bg-indigo-600'
-                }`}
-              >
-                {completedIds.includes(activeLesson.id) ? (
-                  <><CheckCircle2 className="w-4 h-4 mr-2" />Completed</>
-                ) : (
-                  'Mark Milestone'
-                )}
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setAiOpen(!aiOpen)}
+                  className={`flex items-center justify-center px-6 py-3.5 rounded-2xl font-black uppercase tracking-widest text-[10px] transition-premium shadow-xl active:scale-95 whitespace-nowrap ${
+                    aiOpen
+                      ? 'bg-indigo-700 text-white shadow-indigo-200'
+                      : 'bg-indigo-600 text-white hover:bg-slate-950 shadow-indigo-100 hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="w-4 h-4 mr-2 animate-pulse" />
+                  AI Study Buddy
+                </button>
+
+                <button
+                  onClick={() => toggleCompletion(activeLesson.id)}
+                  className={`flex items-center justify-center px-6 py-3.5 rounded-2xl font-black uppercase tracking-widest text-[10px] transition-premium shadow-xl active:scale-95 whitespace-nowrap ${
+                    completedIds.includes(activeLesson.id)
+                      ? 'bg-emerald-500 text-white shadow-emerald-100'
+                      : 'bg-slate-900 text-white shadow-slate-200 hover:bg-indigo-600'
+                  }`}
+                >
+                  {completedIds.includes(activeLesson.id) ? (
+                    <><CheckCircle2 className="w-4 h-4 mr-2" />Completed</>
+                  ) : (
+                    'Mark Milestone'
+                  )}
+                </button>
+              </div>
             </header>
             
             <div className="relative group mb-12">
@@ -287,6 +385,144 @@ const Classroom = () => {
           </div>
         )}
       </div>
+
+      {/* AI Tutor Chat Drawer */}
+      <AnimatePresence mode="wait">
+        {aiOpen && (
+          <motion.div
+            initial={{ x: 380, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: 380, opacity: 0 }}
+            transition={{ type: "spring", damping: 25, stiffness: 200 }}
+            className="w-96 border-l border-slate-100 bg-white flex flex-col h-full shadow-2xl relative z-40"
+          >
+            {/* Header */}
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-950 text-white">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-8 h-8 bg-indigo-600 rounded-xl flex items-center justify-center">
+                  <Sparkles className="w-4 h-4 text-white" />
+                </div>
+                <div className="text-left leading-tight">
+                  <h3 className="text-sm font-black tracking-tight">AI Study Buddy</h3>
+                  <span className="text-[9px] font-black uppercase tracking-wider text-indigo-300">Qwen 3.5:4B (Offline)</span>
+                </div>
+              </div>
+              
+              <div className="flex items-center space-x-2">
+                <button 
+                  onClick={clearChat} 
+                  title="Clear chat" 
+                  className="p-1.5 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-premium cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+                <button 
+                  onClick={() => setAiOpen(false)} 
+                  className="p-1.5 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-premium cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Chat Messages */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-left font-sans">
+              {chatHistory.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-4">
+                  <div className="w-16 h-16 bg-indigo-50 rounded-3xl flex items-center justify-center text-indigo-600">
+                    <Bot className="w-8 h-8 animate-bounce" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-slate-900 text-sm">Ask your doubts!</h4>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      I have access to the content of this lesson: <strong>"{activeLesson?.title}"</strong>. 
+                      Ask me to summarize, explain complex terms, or guide you through it!
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                chatHistory.map((msg, index) => (
+                  <div 
+                    key={index} 
+                    className={`flex items-start space-x-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                  >
+                    {msg.role !== 'user' && (
+                      <div className="w-8 h-8 bg-indigo-50 rounded-xl flex items-center justify-center flex-shrink-0 text-indigo-600">
+                        <Bot className="w-4 h-4" />
+                      </div>
+                    )}
+                    
+                    <div className={`p-4 rounded-2xl max-w-[80%] text-xs font-medium leading-relaxed ${
+                      msg.role === 'user'
+                        ? 'bg-indigo-600 text-white rounded-br-none'
+                        : 'bg-slate-50 border border-slate-100 text-slate-805 rounded-bl-none prose prose-sm prose-indigo'
+                    }`}>
+                      {msg.role === 'user' ? (
+                        msg.content
+                      ) : (
+                        <ReactMarkdown>{msg.content}</ReactMarkdown>
+                      )}
+                    </div>
+
+                    {msg.role === 'user' && (
+                      <div className="w-8 h-8 bg-slate-100 rounded-xl flex items-center justify-center flex-shrink-0 text-slate-650 font-bold text-xs uppercase">
+                        {user?.name?.charAt(0) || 'U'}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+              
+              {/* Generating state */}
+              {aiGenerating && (
+                <div className="flex items-start space-x-2.5 justify-start">
+                  <div className="w-8 h-8 bg-indigo-50 rounded-xl flex items-center justify-center flex-shrink-0 text-indigo-600 animate-pulse">
+                    <Bot className="w-4 h-4" />
+                  </div>
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 rounded-bl-none flex items-center space-x-1.5">
+                    <span className="w-1.5 h-1.5 bg-indigo-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 bg-indigo-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1.5 h-1.5 bg-indigo-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                  </div>
+                </div>
+              )}
+
+              {/* Error state */}
+              {aiError && (
+                <div className="p-4 bg-rose-50 rounded-2xl border border-rose-100 text-rose-800 space-y-2">
+                  <p className="font-bold text-xs">Connection Error</p>
+                  <p className="text-[11px] leading-normal">{aiError}</p>
+                  <button 
+                    onClick={retryLastQuery} 
+                    className="flex items-center text-[10px] font-black uppercase tracking-widest text-rose-600 hover:text-rose-800 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3 mr-1 animate-spin" /> Retry Connection
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Input area */}
+            <form onSubmit={handleSendQuery} className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center gap-2">
+              <input
+                type="text"
+                value={aiQuery}
+                onChange={(e) => setAiQuery(e.target.value)}
+                disabled={aiGenerating}
+                placeholder="Ask a doubt about this lesson..."
+                className="flex-1 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 disabled:opacity-50"
+              />
+              <button
+                type="submit"
+                disabled={aiGenerating || !aiQuery.trim()}
+                className="p-3 bg-indigo-600 text-white rounded-xl hover:bg-slate-900 transition-premium disabled:opacity-50 active:scale-90 flex items-center justify-center flex-shrink-0 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
